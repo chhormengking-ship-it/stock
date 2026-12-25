@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Store Control — Catalog, Stock & Receipts</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; padding: 0 !important; }
+      .print-box { box-shadow: none !important; border: 1px solid #cbd5e1; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen p-4 md:p-6">
+  <div class="max-w-6xl mx-auto space-y-6">
+    <!-- Header + Tabs -->
+    <div class="no-print bg-white p-4 rounded-2xl shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-bold">Store Control (All-in-One)</h1>
+        <p class="text-xs text-slate-500">Catalog • Stock Admin (គ្មានរូបភាព) • វិកយបត្តិ & របាយការណ៍ខែ/ឆ្នាំ</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button data-tab="catalog" class="tab-btn px-3.5 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white">1. Catalog</button>
+        <button data-tab="stock" class="tab-btn px-3.5 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700">2. Stock Admin</button>
+        <button data-tab="receipts" class="tab-btn px-3.5 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700">3. វិកយបត្តិ</button>
+      </div>
+    </div>
+
+    <!-- TAB 1: CATALOG -->
+    <section id="tab-catalog" class="tab-panel space-y-5">
+      <div class="bg-white p-4 rounded-2xl shadow-sm flex flex-wrap gap-3 items-center justify-between">
+        <div class="flex flex-wrap gap-2 items-center flex-1">
+          <select id="catFilter" class="border rounded-xl px-3 py-2 text-sm"></select>
+          <input id="catSearch" type="text" placeholder="ស្វែងរកក្នុង Catalog..." class="border rounded-xl px-3 py-2 text-sm flex-1 min-w-[180px]" />
+          <select id="catSort" class="border rounded-xl px-3 py-2 text-sm">
+            <option value="cat-az-num">Category → A-Z → លេខ</option>
+            <option value="name-asc">ឈ្មោះ A-Z</option>
+            <option value="price-asc">តម្លៃ ទាប → ខ្ពស់</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="addCatBtn" class="px-3 py-2 rounded-xl bg-slate-800 text-white text-sm font-medium">+ Category</button>
+          <button id="addProdBtn" class="px-3 py-2 rounded-xl bg-amber-500 text-white text-sm font-medium">+ ផលិតផល</button>
+          <button id="exportCatBtn" class="px-3 py-2 rounded-xl bg-slate-200 text-sm">Export JSON</button>
+          <label class="px-3 py-2 rounded-xl bg-slate-200 text-sm cursor-pointer">
+            Import JSON <input id="importCatInput" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </div>
+      <div id="catGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- TAB 2: STOCK ADMIN (NO PICTURES) -->
+    <section id="tab-stock" class="tab-panel hidden space-y-5">
+      <div id="stockStats" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+      <div class="bg-white p-4 rounded-2xl shadow-sm flex flex-wrap gap-3 items-center">
+        <input id="stockSearch" type="text" placeholder="ស្វែងរកឈ្មោះ, SKU, ប្រភេទ..." class="border rounded-xl px-3 py-2 text-sm flex-1 min-w-[200px]" />
+        <select id="stockFilter" class="border rounded-xl px-3 py-2 text-sm">
+          <option value="all">ទាំងអស់</option>
+          <option value="low">ជិតអស់ (≤ Min)</option>
+          <option value="out">អស់ស្តុក (0)</option>
+        </select>
+        <button id="addStockBtn" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-medium">+ បន្ថែមទំនិញ</button>
+        <button id="exportStockBtn" class="px-3 py-2 rounded-xl bg-amber-500 text-white text-sm">Export JSON</button>
+        <label class="px-3 py-2 rounded-xl bg-slate-800 text-white text-sm cursor-pointer">
+          Import JSON <input id="importStockInput" type="file" accept=".json" class="hidden" />
+        </label>
+      </div>
+      <div class="bg-white rounded-2xl shadow-sm overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 border-b text-slate-600">
+            <tr>
+              <th class="p-3">ទំនិញ</th>
+              <th class="p-3">ប្រភេទ</th>
+              <th class="p-3">ស្តុក</th>
+              <th class="p-3">Min</th>
+              <th class="p-3">សកម្មភាព</th>
+            </tr>
+          </thead>
+          <tbody id="stockBody" class="divide-y"></tbody>
+        </table>
+      </div>
+      <div class="bg-white p-4 rounded-2xl shadow-sm">
+        <h2 class="font-bold mb-2">ប្រវត្តិចេញ-ចូលស្តុក</h2>
+        <ul id="stockLogs" class="space-y-1.5 text-sm text-slate-700"></ul>
+      </div>
+    </section>
+
+    <!-- TAB 3: RECEIPTS & MONTHLY/YEARLY REPORT -->
+    <section id="tab-receipts" class="tab-panel hidden space-y-5">
+      <div class="grid md:grid-cols-2 gap-5">
+        <div class="no-print bg-white p-5 rounded-2xl shadow-sm space-y-4">
+          <h2 class="font-bold">បង្កើតវិកយបត្តិ & កាត់ស្តុកស្វ័យប្រវត្តិ</h2>
+          <div class="grid grid-cols-2 gap-3">
+            <input id="shopName" type="text" value="ហាងរបស់ខ្ញុំ" class="border rounded-xl px-3 py-2 text-sm" />
+            <input id="customerName" type="text" placeholder="អតិថិជន" class="border rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div class="flex gap-2">
+            <select id="rItemSelect" class="flex-1 border rounded-xl px-3 py-2 text-sm"></select>
+            <input id="rQty" type="number" min="1" value="1" class="w-20 border rounded-xl px-3 py-2 text-sm" />
+            <input id="rPrice" type="number" min="0" step="0.01" placeholder="តម្លៃ" class="w-24 border rounded-xl px-3 py-2 text-sm" />
+            <button id="rAddLine" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-sm">+</button>
+          </div>
+          <div id="rError" class="text-xs text-rose-600 hidden"></div>
+          <table class="w-full text-sm border rounded-xl overflow-hidden">
+            <thead class="bg-slate-50"><tr><th class="p-2 text-left">ទំនិញ</th><th class="p-2 text-right">ចំនួន</th><th class="p-2 text-right">សរុប</th><th class="p-2"></th></tr></thead>
+            <tbody id="rDraftBody" class="divide-y"></tbody>
+          </table>
+          <div class="flex items-center justify-between">
+            <div>សរុប៖ <b id="rDraftTotal" class="text-lg">$0.00</b></div>
+            <button id="rIssueBtn" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">ចេញវិកយបត្តិ</button>
+          </div>
+        </div>
+
+        <div class="print-box bg-white p-5 rounded-2xl shadow-sm space-y-3">
+          <div class="flex justify-between items-start border-b pb-2">
+            <div>
+              <h2 id="pShop" class="font-bold text-lg">វិកយបត្តិ</h2>
+              <p id="pMeta" class="text-xs text-slate-500">មិនទាន់មានវិកយបត្តិ</p>
+            </div>
+            <button onclick="window.print()" class="no-print px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs">Print / PDF</button>
+          </div>
+          <div id="pCustomer" class="text-sm"></div>
+          <table class="w-full text-sm">
+            <thead class="border-b text-slate-500"><tr><th class="py-1.5 text-left">ទំនិញ</th><th class="py-1.5 text-right">ចំនួន</th><th class="py-1.5 text-right">សរុប</th></tr></thead>
+            <tbody id="pBody" class="divide-y"></tbody>
+          </table>
+          <div class="border-t pt-2 flex justify-between font-bold"><span>សរុបរួម</span><span id="pTotal">$0.00</span></div>
+        </div>
+      </div>
+
+      <div class="no-print bg-white p-5 rounded-2xl shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-bold">របាយការណ៍លក់ (ប្រចាំខែ / ប្រចាំឆ្នាំ)</h2>
+          <div class="flex gap-2">
+            <select id="reportMode" class="border rounded-xl px-3 py-1.5 text-sm">
+              <option value="month">ប្រចាំខែ (Monthly)</option>
+              <option value="year">ប្រចាំឆ្នាំ (Yearly)</option>
+            </select>
+            <button id="exportCsvBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-sm">Export CSV</button>
+            <button id="exportReceiptsBtn" class="px-3 py-1.5 rounded-xl bg-amber-500 text-white text-sm">Export JSON</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 border-b text-slate-600">
+              <tr><th class="p-2">កំឡុងពេល</th><th class="p-2 text-right">វិកយបត្តិ</th><th class="p-2 text-right">គ្រឿងលក់បាន</th><th class="p-2 text-right">ចំណូល</th></tr>
+            </thead>
+            <tbody id="reportBody" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="no-print bg-white p-5 rounded-2xl shadow-sm">
+        <h2 class="font-bold mb-2">ប្រវត្តិវិកយបត្តិ</h2>
+        <ul id="receiptHistory" class="space-y-2 text-sm"></ul>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const CAT_KEY = 'prosound_catalog_v3';
+    const STOCK_KEY = 'my_stock_admin_v1';
+    const LOG_KEY = 'my_stock_logs_v1';
+    const RECEIPT_KEY = 'my_receipts_v1';
+
+    const loadJSON = (k, fallback) => {
+      try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? fallback; }
+      catch { return fallback; }
+    };
+
+    let catalog = loadJSON(CAT_KEY, { categories: [{ id: 'all', nameKm: 'ទាំងអស់', nameEn: 'All' }], products: [] });
+    let stock = loadJSON(STOCK_KEY, []);
+    let stockLogs = loadJSON(LOG_KEY, []);
+    let receipts = loadJSON(RECEIPT_KEY, []);
+    let draft = [];
+    let selectedPeriod = '';
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.className = 'tab-btn px-3.5 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700');
+        btn.className = 'tab-btn px-3.5 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white';
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById('tab-' + tab).classList.remove('hidden');
+        if (tab === 'receipts') renderReceiptSelect();
+      });
+    });
+
+    // --- CATALOG ---
+    function saveCatalog() { localStorage.setItem(CAT_KEY, JSON.stringify(catalog)); renderCatalog(); }
+    function renderCatalog() {
+      const sel = document.getElementById('catFilter');
+      const curCat = sel.value || 'all';
+      const cats = catalog.categories || [{ id: 'all', nameKm: 'ទាំងអស់', nameEn: 'All' }];
+      sel.innerHTML = cats.map(c => `<option value="${c.id}">${c.nameKm || c.nameEn || c.id}</option>`).join('');
+      sel.value = cats.some(c => c.id === curCat) ? curCat : 'all';
+
+      const catOrder = new Map(cats.map((c, i) => [c.id, i]));
+      const catMap = Object.fromEntries(cats.map(c => [c.id, c.nameKm || c.nameEn || c.id]));
+      const q = document.getElementById('catSearch').value.trim().toLowerCase();
+      const sort = document.getElementById('catSort').value;
+
+      let list = (catalog.products || []).filter(p => {
+        if (sel.value !== 'all' && p.category !== sel.value) return false;
+        if (q && !`${p.name || ''} ${p.brand || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (sort === 'name-asc') return (a.name || '').localeCompare(b.name || '', undefined, { numeric: true });
+        if (sort === 'price-asc') return (Number(a.price) || 0) - (Number(b.price) || 0);
+        const ca = catOrder.get(a.category) ?? 999;
+        const cb = catOrder.get(b.category) ?? 999;
+        if (ca !== cb) return ca - cb;
+        return (a.name || '').localeCompare(b.name || '', undefined, { numeric: true });
+      });
+
+      document.getElementById('catGrid').innerHTML = list.length ? list.map(p => `
+        <div class="bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col">
+          ${p.image ? `<img src="${p.image}" alt="${p.name}" class="h-44 w-full object-cover bg-slate-100" />` : `<div class="h-44 bg-slate-100 flex items-center justify-center text-xs text-slate-400">គ្មានរូបភាព</div>`}
+          <div class="p-4 flex-1 flex flex-col justify-between gap-2">
+            <div>
+              <div class="text-xs text-amber-600 font-medium">${catMap[p.category] || 'ទាំងអស់'}</div>
+              <div class="font-bold">${p.name || 'គ្មានឈ្មោះ'}</div>
+              <div class="text-xs text-slate-500">${p.color || ''}</div>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t">
+              <span class="font-bold">$${Number(p.price || 0).toFixed(2)}</span>
+              <button onclick="deleteProd('${p.id}')" class="text-xs text-rose-600">លុប</button>
+            </div>
+          </div>
+        </div>
+      `).join('') : '<div class="col-span-full bg-white p-8 rounded-2xl text-center text-slate-400">មិនទាន់មានផលិតផលក្នុង Catalog</div>';
+    }
+
+    function deleteProd(id) {
+      catalog.products = (catalog.products || []).filter(p => String(p.id) !== String(id));
+      saveCatalog();
+    }
+
+    document.getElementById('addCatBtn').addEventListener('click', () => {
+      const nameKm = prompt('ឈ្មោះ Category ថ្មី:');
+      if (!nameKm) return;
+      const id = 'cat_' + Date.now();
+      catalog.categories.push({ id, nameKm: nameKm.trim(), nameEn: nameKm.trim() });
+      saveCatalog();
+    });
+
+    document.getElementById('addProdBtn').addEventListener('click', () => {
+      const name = prompt('ឈ្មោះផលិតផល:');
+      if (!name) return;
+      const price = Number(prompt('តម្លៃ ($):', '0')) || 0;
+      const image = prompt('Link រូបភាព (ស្រេចចិត្ត):', '') || '';
+      const category = document.getElementById('catFilter').value || 'all';
+      catalog.products.unshift({ id: 'p_' + Date.now(), name: name.trim(), price, image: image.trim(), category });
+      saveCatalog();
+    });
+
+    document.getElementById('exportCatBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(catalog, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'prosound-catalog-v3.json'; a.click();
+    });
+
+    document.getElementById('importCatInput').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      const d = JSON.parse(await f.text());
+      catalog = { categories: d.categories || [{ id: 'all', nameKm: 'ទាំងអស់', nameEn: 'All' }], products: d.products || [] };
+      saveCatalog();
+    });
+
+    ['catFilter', 'catSearch', 'catSort'].forEach(id => document.getElementById(id).addEventListener('input', renderCatalog));
+
+    // --- STOCK ADMIN ---
+    function saveStock(action, name, newQty) {
+      localStorage.setItem(STOCK_KEY, JSON.stringify(stock));
+      if (action) {
+        stockLogs.unshift({ time: new Date().toLocaleString(), action, name, newQty });
+        stockLogs = stockLogs.slice(0, 100);
+        localStorage.setItem(LOG_KEY, JSON.stringify(stockLogs));
+      }
+      renderStock();
+    }
+
+    function adjustStock(id, delta) {
+      const it = stock.find(x => x.id === id); if (!it) return;
+      const next = Math.max(0, (Number(it.qty) || 0) + delta);
+      const diff = next - (Number(it.qty) || 0);
+      it.qty = next;
+      saveStock(diff >= 0 ? `IN (+${diff})` : `OUT (${diff})`, it.name, next);
+    }
+
+    function setStockMin(id, val) {
+      const it = stock.find(x => x.id === id); if (!it) return;
+      it.minQty = Math.max(0, Number(val) || 0);
+      saveStock();
+    }
+
+    function renderStock() {
+      const q = document.getElementById('stockSearch').value.trim().toLowerCase();
+      const filter = document.getElementById('stockFilter').value;
+      const totalQty = stock.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+      const low = stock.filter(x => (Number(x.qty) || 0) > 0 && (Number(x.qty) || 0) <= (Number(x.minQty) || 3)).length;
+      const out = stock.filter(x => (Number(x.qty) || 0) === 0).length;
+
+      document.getElementById('stockStats').innerHTML = `
+        <div class="bg-white p-4 rounded-2xl shadow-sm"><div class="text-xs text-slate-500">មុខទំនិញ</div><div class="text-2xl font-bold">${stock.length}</div></div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm"><div class="text-xs text-slate-500">ចំនួនសរុប</div><div class="text-2xl font-bold">${totalQty}</div></div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm"><div class="text-xs text-amber-600">ជិតអស់</div><div class="text-2xl font-bold text-amber-600">${low}</div></div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm"><div class="text-xs text-rose-600">អស់ស្តុក</div><div class="text-2xl font-bold text-rose-600">${out}</div></div>
+      `;
+
+      const filtered = stock.filter(x => {
+        if (q && !`${x.name} ${x.sku || ''} ${x.category || ''}`.toLowerCase().includes(q)) return false;
+        const qty = Number(x.qty) || 0, min = Number(x.minQty) || 3;
+        if (filter === 'low') return qty > 0 && qty <= min;
+        if (filter === 'out') return qty === 0;
+        return true;
+      });
+
+      document.getElementById('stockBody').innerHTML = filtered.length ? filtered.map(x => {
+        const qty = Number(x.qty) || 0, min = Number(x.minQty) || 3;
+        const badge = qty === 0 ? '<span class="px-2 py-0.5 rounded-full text-xs bg-rose-100 text-rose-700">អស់ស្តុក</span>'
+          : qty <= min ? '<span class="px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-700">ជិតអស់</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-700">គ្រប់គ្រាន់</span>';
+        return `<tr>
+          <td class="p-3 font-medium">${x.name} <span class="text-xs text-slate-400">${x.sku || ''}</span></td>
+          <td class="p-3 text-slate-600">${x.category || '-'}</td>
+          <td class="p-3"><b class="mr-2">${qty}</b>${badge}</td>
+          <td class="p-3"><input type="number" min="0" value="${min}" onchange="setStockMin('${x.id}', this.value)" class="w-16 border rounded-lg px-2 py-1" /></td>
+          <td class="p-3 space-x-1">
+            <button onclick="adjustStock('${x.id}', -1)" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold">-1</button>
+            <button onclick="adjustStock('${x.id}', 1)" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 font-bold">+1</button>
+            <button onclick="adjustStock('${x.id}', 5)" class="px-2 py-1 rounded bg-slate-100 text-xs">+5</button>
+          </td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="5" class="p-6 text-center text-slate-400">មិនទាន់មានទំនិញស្តុក</td></tr>';
+
+      document.getElementById('stockLogs').innerHTML = stockLogs.slice(0, 15).map(l =>
+        `<li class="border-b pb-1 flex justify-between"><span><b>${l.action}</b> — ${l.name} (សល់: ${l.newQty})</span><span class="text-xs text-slate-400">${l.time}</span></li>`
+      ).join('') || '<li class="text-slate-400">មិនទាន់មានប្រវត្តិ</li>';
+    }
+
+    document.getElementById('addStockBtn').addEventListener('click', () => {
+      const name = prompt('ឈ្មោះទំនិញ:'); if (!name) return;
+      const category = prompt('ប្រភេទ:', 'ទូទៅ') || 'ទូទៅ';
+      const qty = Math.max(0, Number(prompt('ចំនួនស្តុក:', '0')) || 0);
+      const it = { id: 'item_' + Date.now(), name: name.trim(), category: category.trim(), qty, minQty: 3 };
+      stock.unshift(it); saveStock(`NEW (+${qty})`, it.name, qty);
+    });
+
+    document.getElementById('exportStockBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ items: stock, logs: stockLogs }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'stock-data.json'; a.click();
+    });
+
+    document.getElementById('importStockInput').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      const d = JSON.parse(await f.text());
+      stock = Array.isArray(d.items) ? d.items : (Array.isArray(d) ? d : []);
+      if (Array.isArray(d.logs)) { stockLogs = d.logs; localStorage.setItem(LOG_KEY, JSON.stringify(stockLogs)); }
+      saveStock('IMPORT', f.name, stock.length);
+    });
+
+    ['stockSearch', 'stockFilter'].forEach(id => document.getElementById(id).addEventListener('input', renderStock));
+
+    // --- RECEIPTS & REPORT ---
+    function renderReceiptSelect() {
+      const sel = document.getElementById('rItemSelect');
+      sel.innerHTML = stock.length ? stock.map(s => `<option value="${s.id}">${s.name} (សល់: ${Number(s.qty) || 0})</option>`).join('') : '<option value="">គ្មានទំនិញក្នុងស្តុក</option>';
+    }
+
+    function renderDraft() {
+      document.getElementById('rDraftBody').innerHTML = draft.length ? draft.map((d, i) =>
+        `<tr><td class="p-2">${d.name}</td><td class="p-2 text-right">${d.qty}</td><td class="p-2 text-right">${(d.qty * d.price).toFixed(2)}</td><td class="p-2 text-right"><button onclick="draft.splice(${i},1);renderDraft()" class="text-rose-600 text-xs">លុប</button></td></tr>`
+      ).join('') : '<tr><td colspan="4" class="p-3 text-center text-slate-400">ទទេ</td></tr>';
+      document.getElementById('rDraftTotal').textContent = `$${draft.reduce((s, d) => s + d.qty * d.price, 0).toFixed(2)}`;
+    }
+
+    function renderPreview(r) {
+      if (!r) return;
+      document.getElementById('pShop').textContent = r.shopName || 'វិកយបត្តិ';
+      document.getElementById('pMeta').textContent = `${r.id} | ${r.time}`;
+      document.getElementById('pCustomer').textContent = `អតិថិជន៖ ${r.customer || 'ភ្ញៀវទូទៅ'}`;
+      document.getElementById('pBody').innerHTML = r.items.map(d => `<tr><td class="py-1.5">${d.name}</td><td class="py-1.5 text-right">${d.qty}</td><td class="py-1.5 text-right">${(d.qty * d.price).toFixed(2)}</td></tr>`).join('');
+      document.getElementById('pTotal').textContent = `$${Number(r.total).toFixed(2)}`;
+    }
+
+    function getPeriod(r, mode) {
+      const d = new Date(r.createdAt || r.time);
+      if (Number.isNaN(d.getTime())) return 'មិនស្គាល់';
+      return mode === 'year' ? `${d.getFullYear()}` : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function buildReport(mode) {
+      const map = new Map();
+      for (const r of receipts) {
+        const key = getPeriod(r, mode);
+        const units = (r.items || []).reduce((s, d) => s + (Number(d.qty) || 0), 0);
+        const cur = map.get(key) || { period: key, count: 0, units: 0, total: 0 };
+        cur.count += 1; cur.units += units; cur.total += Number(r.total) || 0;
+        map.set(key, cur);
+      }
+      return Array.from(map.values()).sort((a, b) => b.period.localeCompare(a.period));
+    }
+
+    function renderReport() {
+      const mode = document.getElementById('reportMode').value;
+      const rows = buildReport(mode);
+      document.getElementById('reportBody').innerHTML = rows.length ? rows.map(row =>
+        `<tr class="cursor-pointer hover:bg-slate-50 ${selectedPeriod === row.period ? 'bg-amber-50' : ''}" onclick="selectedPeriod=selectedPeriod==='${row.period}'?'':'${row.period}';renderReport();renderReceiptHistory()">
+          <td class="p-2 font-medium">${row.period}</td><td class="p-2 text-right">${row.count}</td><td class="p-2 text-right">${row.units}</td><td class="p-2 text-right font-bold">$${row.total.toFixed(2)}</td>
+        </tr>`
+      ).join('') : '<tr><td colspan="4" class="p-4 text-center text-slate-400">មិនទាន់មានទិន្នន័យ</td></tr>';
+    }
+
+    function renderReceiptHistory() {
+      const mode = document.getElementById('reportMode').value;
+      const list = selectedPeriod ? receipts.filter(r => getPeriod(r, mode) === selectedPeriod) : receipts;
+      document.getElementById('receiptHistory').innerHTML = list.length ? list.slice(0, 25).map(r =>
+        `<li class="border-b pb-2 flex justify-between items-center"><span><b>${r.id}</b> — ${r.customer} ($${Number(r.total).toFixed(2)}) <span class="text-xs text-slate-400">${r.time}</span></span><button onclick='renderPreview(${JSON.stringify(r)})' class="px-2.5 py-1 rounded bg-slate-100 text-xs">មើល</button></li>`
+      ).join('') : '<li class="text-slate-400">មិនមានវិកយបត្តិ</li>';
+    }
+
+    document.getElementById('rAddLine').addEventListener('click', () => {
+      const err = document.getElementById('rError'); err.classList.add('hidden');
+      const id = document.getElementById('rItemSelect').value;
+      const qty = Math.max(1, Number(document.getElementById('rQty').value) || 1);
+      const price = Math.max(0, Number(document.getElementById('rPrice').value) || 0);
+      const item = stock.find(s => String(s.id) === String(id));
+      if (!item) { err.textContent = 'ជ្រើសរើសទំនិញស្តុកជាមុន'; err.classList.remove('hidden'); return; }
+      const used = draft.filter(d => d.id === item.id).reduce((s, d) => s + d.qty, 0);
+      if (used + qty > (Number(item.qty) || 0)) { err.textContent = `ស្តុកមិនគ្រប់ (មានតែ ${item.qty})`; err.classList.remove('hidden'); return; }
+      draft.push({ id: item.id, name: item.name, qty, price });
+      renderDraft();
+    });
+
+    document.getElementById('rIssueBtn').addEventListener('click', () => {
+      const err = document.getElementById('rError'); err.classList.add('hidden');
+      if (!draft.length) { err.textContent = 'បន្ថែមទំនិញចូលវិកយបត្តិជាមុន'; err.classList.remove('hidden'); return; }
+      const nowIso = new Date().toISOString();
+      const nowTime = new Date().toLocaleString();
+      for (const d of draft) {
+        const s = stock.find(x => x.id === d.id);
+        s.qty = Math.max(0, (Number(s.qty) || 0) - d.qty);
+        stockLogs.unshift({ time: nowTime, action: `SALE (-${d.qty})`, name: s.name, newQty: s.qty });
+      }
+      localStorage.setItem(STOCK_KEY, JSON.stringify(stock));
+      localStorage.setItem(LOG_KEY, JSON.stringify(stockLogs.slice(0, 100)));
+
+      const r = {
+        id: 'INV-' + Date.now().toString().slice(-6),
+        shopName: document.getElementById('shopName').value.trim() || 'ហាងរបស់ខ្ញុំ',
+        customer: document.getElementById('customerName').value.trim() || 'ភ្ញៀវទូទៅ',
+        createdAt: nowIso,
+        time: nowTime,
+        items: [...draft],
+        total: draft.reduce((s, d) => s + d.qty * d.price, 0)
+      };
+      receipts.unshift(r);
+      localStorage.setItem(RECEIPT_KEY, JSON.stringify(receipts));
+      draft = [];
+      renderDraft(); renderStock(); renderReceiptSelect(); renderPreview(r); renderReport(); renderReceiptHistory();
+    });
+
+    document.getElementById('reportMode').addEventListener('change', () => { selectedPeriod = ''; renderReport(); renderReceiptHistory(); });
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const mode = document.getElementById('reportMode').value;
+      const rows = buildReport(mode);
+      const csv = ['Period,Receipts,Units,Total', ...rows.map(r => `${r.period},${r.count},${r.units},${r.total.toFixed(2)}`)].join('\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `report-${mode}.csv`; a.click();
+    });
+    document.getElementById('exportReceiptsBtn').addEventListener('click', () => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(receipts, null, 2)], { type: 'application/json' })); a.download = 'receipts.json'; a.click();
+    });
+
+    renderCatalog(); renderStock(); renderReceiptSelect(); renderDraft(); renderReport(); renderReceiptHistory();
+    if (receipts[0]) renderPreview(receipts[0]);
+  </script>
+</body>
+</html><!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Store Control — Catalog, Stock & Receipts</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; padding: 0 !important; }
+      .print-box { box-shadow: none !important; border: 1px solid #cbd5e1; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen p-4 md:p-6">
+  <div class="max-w-6xl mx-auto space-y-6">
+    <!-- Header + Tabs -->
+    <div class="no-print bg-white p-4 rounded-2xl shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-bold">Store Control (All-in-One)</h1>
+        <p class="text-xs text-slate-500">Catalog • Stock Admin (គ្មានរូបភាព) • វិកយបត្តិ & របាយការណ៍ខែ/ឆ្នាំ</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button data-tab="catalog" class="tab-btn px-3.5 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white">1. Catalog</button>
+        <button data-tab="stock" class="tab-btn px-3.5 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700">2. Stock Admin</button>
+        <button data-tab="receipts" class="tab-btn px-3.5 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700">3. វិកយបត្តិ</button>
+      </div>
+    </div>
+
+    <!-- TAB 1: CATALOG -->
+    <section id="tab-catalog" class="tab-panel space-y-5">
+      <div class="bg-white p-4 rounded-2xl shadow-sm flex flex-wrap gap-3 items-center justify-between">
+        <div class="flex flex-wrap gap-2 items-center flex-1">
+          <select id="catFilter" class="border rounded-xl px-3 py-2 text-sm"></select>
+          <input id="catSearch" type="text" placeholder="ស្វែងរកក្នុង Catalog..." class="border rounded-xl px-3 py-2 text-sm flex-1 min-w-[180px]" />
+          <select id="catSort" class="border rounded-xl px-3 py-2 text-sm">
+            <option value="cat-az-num">Category → A-Z → លេខ</option>
+            <option value="name-asc">ឈ្មោះ A-Z</option>
+            <option value="price-asc">តម្លៃ ទាប → ខ្ពស់</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="addCatBtn" class="px-3 py-2 rounded-xl bg-slate-800 text-white text-sm font-medium">+ Category</button>
+          <button id="addProdBtn" class="px-3 py-2 rounded-xl bg-amber-500 text-white text-sm font-medium">+ ផលិតផល</button>
+          <button id="exportCatBtn" class="px-3 py-2 rounded-xl bg-slate-200 text-sm">Export JSON</button>
+          <label class="px-3 py-2 rounded-xl bg-slate-200 text-sm cursor-pointer">
+            Import JSON <input id="importCatInput" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </div>
+      <div id="catGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- TAB 2: STOCK ADMIN (NO PICTURES) -->
+    <section id="tab-stock" class="tab-panel hidden space-y-5">
+      <div id="stockStats" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+      <div class="bg-white p-4 rounded-2xl shadow-sm flex flex-wrap gap-3 items-center">
+        <input id="stockSearch" type="text" placeholder="ស្វែងរកឈ្មោះ, SKU, ប្រភេទ..." class="border rounded-xl px-3 py-2 text-sm flex-1 min-w-[200px]" />
+        <select id="stockFilter" class="border rounded-xl px-3 py-2 text-sm">
+          <option value="all">ទាំងអស់</option>
+          <option value="low">ជិតអស់ (≤ Min)</option>
+          <option value="out">អស់ស្តុក (0)</option>
+        </select>
+        <button id="addStockBtn" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-medium">+ បន្ថែមទំនិញ</button>
+        <button id="exportStockBtn" class="px-3 py-2 rounded-xl bg-amber-500 text-white text-sm">Export JSON</button>
+        <label class="px-3 py-2 rounded-xl bg-slate-800 text-white text-sm cursor-pointer">
+          Import JSON <input id="importStockInput" type="file" accept=".json" class="hidden" />
+        </label>
+      </div>
+      <div class="bg-white rounded-2xl shadow-sm overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 border-b text-slate-600">
+            <tr>
+              <th class="p-3">ទំនិញ</th>
+              <th class="p-3">ប្រភេទ</th>
+              <th class="p-3">ស្តុក</th>
+              <th class="p-3">Min</th>
+              <th class="p-3">សកម្មភាព</th>
+            </tr>
+          </thead>
+          <tbody id="stockBody" class="divide-y"></tbody>
+        </table>
+      </div>
+      <div class="bg-white p-4 rounded-2xl shadow-sm">
+        <h2 class="font-bold mb-2">ប្រវត្តិចេញ-ចូលស្តុក</h2>
+        <ul id="stockLogs" class="space-y-1.5 text-sm text-slate-700"></ul>
+      </div>
+    </section>
+
+    <!-- TAB 3: RECEIPTS & MONTHLY/YEARLY REPORT -->
+    <section id="tab-receipts" class="tab-panel hidden space-y-5">
+      <div class="grid md:grid-cols-2 gap-5">
+        <div class="no-print bg-white p-5 rounded-2xl shadow-sm space-y-4">
+          <h2 class="font-bold">បង្កើតវិកយបត្តិ & កាត់ស្តុកស្វ័យប្រវត្តិ</h2>
+          <div class="grid grid-cols-2 gap-3">
+            <input id="shopName" type="text" value="ហាងរបស់ខ្ញុំ" class="border rounded-xl px-3 py-2 text-sm" />
+            <input id="customerName" type="text" placeholder="អតិថិជន" class="border rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div class="flex gap-2">
+            <select id="rItemSelect" class="flex-1 border rounded-xl px-3 py-2 text-sm"></select>
+            <input id="rQty" type="number" min="1" value="1" class="w-20 border rounded-xl px-3 py-2 text-sm" />
+            <input id="rPrice" type="number" min="0" step="0.01" placeholder="តម្លៃ" class="w-24 border rounded-xl px-3 py-2 text-sm" />
+            <button id="rAddLine" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-sm">+</button>
+          </div>
+          <div id="rError" class="text-xs text-rose-600 hidden"></div>
+          <table class="w-full text-sm border rounded-xl overflow-hidden">
+            <thead class="bg-slate-50"><tr><th class="p-2 text-left">ទំនិញ</th><th class="p-2 text-right">ចំនួន</th><th class="p-2 text-right">សរុប</th><th class="p-2"></th></tr></thead>
+            <tbody id="rDraftBody" class="divide-y"></tbody>
+          </table>
+          <div class="flex items-center justify-between">
+            <div>សរុប៖ <b id="rDraftTotal" class="text-lg">$0.00</b></div>
+            <button id="rIssueBtn" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">ចេញវិកយបត្តិ</button>
+          </div>
+        </div>
+
+        <div class="print-box bg-white p-5 rounded-2xl shadow-sm space-y-3">
+          <div class="flex justify-between items-start border-b pb-2">
+            <div>
+              <h2 id="pShop" class="font-bold text-lg">វិកយបត្តិ</h2>
+              <p id="pMeta" class="text-xs text-slate-500">មិនទាន់មានវិកយបត្តិ</p>
+            </div>
+            <button onclick="window.print()" class="no-print px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs">Print / PDF</button>
+          </div>
+          <div id="pCustomer" class="text-sm"></div>
+          <table class="w-full text-sm">
+            <thead class="border-b text-slate-500"><tr><th class="py-1.5 text-left">ទំនិញ</th><th class="py-1.5 text-right">ចំនួន</th><th class="py-1.5 text-right">សរុប</th></tr></thead>
+            <tbody id="pBody" class="divide-y"></tbody>
+          </table>
+          <div class="border-t pt-2 flex justify-between font-bold"><span>សរុបរួម</span><span id="pTotal">$0.00</span></div>
+        </div>
+      </div>
+
+      <div class="no-print bg-white p-5 rounded-2xl shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-bold">របាយការណ៍លក់ (ប្រចាំខែ / ប្រចាំឆ្នាំ)</h2>
+          <div class="flex gap-2">
+            <select id="reportMode" class="border rounded-xl px-3 py-1.5 text-sm">
+              <option value="month">ប្រចាំខែ (Monthly)</option>
+              <option value="year">ប្រចាំឆ្នាំ (Yearly)</option>
+            </select>
+            <button id="exportCsvBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-sm">Export CSV</button>
+            <button id="exportReceiptsBtn" class="px-3 py-1.5 rounded-xl bg-amber-500 text-white text-sm">Export JSON</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 border-b text-slate-600">
+              <tr><th class="p-2">កំឡុងពេល</th><th class="p-2 text-right">វិកយបត្តិ</th><th class="p-2 text-right">គ្រឿងលក់បាន</th><th class="p-2 text-right">ចំណូល</th></tr>
+            </thead>
+            <tbody id="reportBody" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="no-print bg-white p-5 rounded-2xl shadow-sm">
+        <h2 class="font-bold mb-2">ប្រវត្តិវិកយបត្តិ</h2>
+        <ul id="receiptHistory" class="space-y-2 text-sm"></ul>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const CAT_KEY = 'prosound_catalog_v3';
+    const STOCK_KEY = 'my_stock_admin_v1';
+    const LOG_KEY = 'my_stock_logs_v1';
+    const RECEIPT_KEY = 'my_receipts_v1';
+
+    const loadJSON = (k, fallback) => {
+      try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? fallback; }
+      catch { return fallback; }
+    };
+
+    let catalog = loadJSON(CAT_KEY, { categories: [{ id: 'all', nameKm: 'ទាំងអស់', nameEn: 'All' }], products: [] });
+    let stock = loadJSON(STOCK_KEY, []);
+    let stockLogs = loadJSON(LOG_KEY, []);
+    let receipts = loadJSON(RECEIPT_KEY, []);
+    let draft = [];
+    let selectedPeriod = '';
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.className = 'tab-btn px-3.5 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700');
+        btn.className = 'tab-btn px-3.5 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white';
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById('tab-' + tab).classList.remove('hidden');
+        if (tab === 'receipts') renderReceiptSelect();
+      });
+    });
+
+    // --- CATALOG ---
+    function saveCatalog() { localStorage.setItem(CAT_KEY, JSON.stringify(catalog)); renderCatalog(); }
+    function renderCatalog() {
+      const sel = document.getElementById('catFilter');
+      const curCat = sel.value || 'all';
+      const cats = catalog.categories || [{ id: 'all', nameKm: 'ទាំងអស់', nameEn: 'All' }];
+      sel.innerHTML = cats.map(c => `<option value="${c.id}">${c.nameKm || c.nameEn || c.id}</option>`).join('');
+      sel.value = cats.some(c => c.id === curCat) ? curCat : 'all';
+
+      const catOrder = new Map(cats.map((c, i) => [c.id, i]));
+      const catMap = Object.fromEntries(cats.map(c => [c.id, c.nameKm || c.nameEn || c.id]));
+      const q = document.getElementById('catSearch').value.trim().toLowerCase();
+      const sort = document.getElementById('catSort').value;
+
+      let list = (catalog.products || []).filter(p => {
+        if (sel.value !== 'all' && p.category !== sel.value) return false;
+        if (q && !`${p.name || ''} ${p.brand || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (sort === 'name-asc') return (a.name || '').localeCompare(b.name || '', undefined, { numeric: true });
+        if (sort === 'price-asc') return (Number(a.price) || 0) - (Number(b.price) || 0);
+        const ca = catOrder.get(a.category) ?? 999;
+        const cb = catOrder.get(b.category) ?? 999;
+        if (ca !== cb) return ca - cb;
+        return (a.name || '').localeCompare(b.name || '', undefined, { numeric: true });
+      });
+
+      document.getElementById('catGrid').innerHTML = list.length ? list.map(p => `
+        <div class="bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col">
+          ${p.image ? `<img src="${p.image}" alt="${p.name}" class="h-44 w-full object-cover bg-slate-100" />` : `<div class="h-44 bg-slate-100 flex items-center justify-center text-xs text-slate-400">គ្មានរូបភាព</div>`}
+          <div class="p-4 flex-1 flex flex-col justify-between gap-2">
+            <div>
+              <div class="text-xs text-amber-600 font-medium">${catMap[p.category] || 'ទាំងអស់'}</div>
+              <div class="font-bold">${p.name || 'គ្មានឈ្មោះ'}</div>
+              <div class="text-xs text-slate-500">${p.color || ''}</div>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t">
+              <span class="font-bold">$${Number(p.price || 0).toFixed(2)}</span>
+              <button onclick="deleteProd('${p.id}')" class="text-xs text-rose-600">លុប</button>
+            </div>
+          </div>
+        </div>
+      `).join('') : '<div class="col-span-full bg-white p-8 rounded-2xl text-center text-slate-400">មិនទាន់មានផលិតផលក្នុង Catalog</div>';
+    }
+
+    function deleteProd(id) {
+      catalog.products = (catalog.products || []).filter(p => String(p.id) !== String(id));
+      saveCatalog();
+    }
+
+    document.getElementById('addCatBtn').addEventListener('click', () => {
+      const nameKm = prompt('ឈ្មោះ Category ថ្មី:');
+      if (!nameKm) return;
+      const id = 'cat_' + Date.now();
+      catalog.categories.push({ id, nameKm: nameKm.trim(), nameEn: nameKm.trim() });
+      saveCatalog();
+    });
+
+    document.getElementById('addProdBtn').addEventListener('click', () => {
+      const name = prompt('ឈ្មោះផលិតផល:');
+      if (!name) return;
+      const price = Number(prompt('តម្លៃ ($):', '0')) || 0;
+      const image = prompt('Link រូបភាព (ស្រេចចិត្ត):', '') || '';
+      const category = document.getElementById('catFilter').value || 'all';
+      catalog.products.unshift({ id: 'p_' + Date.now(), name: name.trim(), price, image: image.trim(), category });
+      saveCatalog();
+    });
+
+    document.getElementById('exportCatBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(catalog, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'prosound-catalog-v3.json'; a.click();
+    });
+
+    document.getElementById('importCatInput').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      const d = JSON.parse(await f.text());
+      catalog = { categories: d.categories || [{ id: 'all', nameKm: 'ទាំងអស់', nameEn: 'All' }], products: d.products || [] };
+      saveCatalog();
+    });
+
+    ['catFilter', 'catSearch', 'catSort'].forEach(id => document.getElementById(id).addEventListener('input', renderCatalog));
+
+    // --- STOCK ADMIN ---
+    function saveStock(action, name, newQty) {
+      localStorage.setItem(STOCK_KEY, JSON.stringify(stock));
+      if (action) {
+        stockLogs.unshift({ time: new Date().toLocaleString(), action, name, newQty });
+        stockLogs = stockLogs.slice(0, 100);
+        localStorage.setItem(LOG_KEY, JSON.stringify(stockLogs));
+      }
+      renderStock();
+    }
+
+    function adjustStock(id, delta) {
+      const it = stock.find(x => x.id === id); if (!it) return;
+      const next = Math.max(0, (Number(it.qty) || 0) + delta);
+      const diff = next - (Number(it.qty) || 0);
+      it.qty = next;
+      saveStock(diff >= 0 ? `IN (+${diff})` : `OUT (${diff})`, it.name, next);
+    }
+
+    function setStockMin(id, val) {
+      const it = stock.find(x => x.id === id); if (!it) return;
+      it.minQty = Math.max(0, Number(val) || 0);
+      saveStock();
+    }
+
+    function renderStock() {
+      const q = document.getElementById('stockSearch').value.trim().toLowerCase();
+      const filter = document.getElementById('stockFilter').value;
+      const totalQty = stock.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+      const low = stock.filter(x => (Number(x.qty) || 0) > 0 && (Number(x.qty) || 0) <= (Number(x.minQty) || 3)).length;
+      const out = stock.filter(x => (Number(x.qty) || 0) === 0).length;
+
+      document.getElementById('stockStats').innerHTML = `
+        <div class="bg-white p-4 rounded-2xl shadow-sm"><div class="text-xs text-slate-500">មុខទំនិញ</div><div class="text-2xl font-bold">${stock.length}</div></div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm"><div class="text-xs text-slate-500">ចំនួនសរុប</div><div class="text-2xl font-bold">${totalQty}</div></div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm"><div class="text-xs text-amber-600">ជិតអស់</div><div class="text-2xl font-bold text-amber-600">${low}</div></div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm"><div class="text-xs text-rose-600">អស់ស្តុក</div><div class="text-2xl font-bold text-rose-600">${out}</div></div>
+      `;
+
+      const filtered = stock.filter(x => {
+        if (q && !`${x.name} ${x.sku || ''} ${x.category || ''}`.toLowerCase().includes(q)) return false;
+        const qty = Number(x.qty) || 0, min = Number(x.minQty) || 3;
+        if (filter === 'low') return qty > 0 && qty <= min;
+        if (filter === 'out') return qty === 0;
+        return true;
+      });
+
+      document.getElementById('stockBody').innerHTML = filtered.length ? filtered.map(x => {
+        const qty = Number(x.qty) || 0, min = Number(x.minQty) || 3;
+        const badge = qty === 0 ? '<span class="px-2 py-0.5 rounded-full text-xs bg-rose-100 text-rose-700">អស់ស្តុក</span>'
+          : qty <= min ? '<span class="px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-700">ជិតអស់</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-700">គ្រប់គ្រាន់</span>';
+        return `<tr>
+          <td class="p-3 font-medium">${x.name} <span class="text-xs text-slate-400">${x.sku || ''}</span></td>
+          <td class="p-3 text-slate-600">${x.category || '-'}</td>
+          <td class="p-3"><b class="mr-2">${qty}</b>${badge}</td>
+          <td class="p-3"><input type="number" min="0" value="${min}" onchange="setStockMin('${x.id}', this.value)" class="w-16 border rounded-lg px-2 py-1" /></td>
+          <td class="p-3 space-x-1">
+            <button onclick="adjustStock('${x.id}', -1)" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold">-1</button>
+            <button onclick="adjustStock('${x.id}', 1)" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 font-bold">+1</button>
+            <button onclick="adjustStock('${x.id}', 5)" class="px-2 py-1 rounded bg-slate-100 text-xs">+5</button>
+          </td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="5" class="p-6 text-center text-slate-400">មិនទាន់មានទំនិញស្តុក</td></tr>';
+
+      document.getElementById('stockLogs').innerHTML = stockLogs.slice(0, 15).map(l =>
+        `<li class="border-b pb-1 flex justify-between"><span><b>${l.action}</b> — ${l.name} (សល់: ${l.newQty})</span><span class="text-xs text-slate-400">${l.time}</span></li>`
+      ).join('') || '<li class="text-slate-400">មិនទាន់មានប្រវត្តិ</li>';
+    }
+
+    document.getElementById('addStockBtn').addEventListener('click', () => {
+      const name = prompt('ឈ្មោះទំនិញ:'); if (!name) return;
+      const category = prompt('ប្រភេទ:', 'ទូទៅ') || 'ទូទៅ';
+      const qty = Math.max(0, Number(prompt('ចំនួនស្តុក:', '0')) || 0);
+      const it = { id: 'item_' + Date.now(), name: name.trim(), category: category.trim(), qty, minQty: 3 };
+      stock.unshift(it); saveStock(`NEW (+${qty})`, it.name, qty);
+    });
+
+    document.getElementById('exportStockBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ items: stock, logs: stockLogs }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'stock-data.json'; a.click();
+    });
+
+    document.getElementById('importStockInput').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      const d = JSON.parse(await f.text());
+      stock = Array.isArray(d.items) ? d.items : (Array.isArray(d) ? d : []);
+      if (Array.isArray(d.logs)) { stockLogs = d.logs; localStorage.setItem(LOG_KEY, JSON.stringify(stockLogs)); }
+      saveStock('IMPORT', f.name, stock.length);
+    });
+
+    ['stockSearch', 'stockFilter'].forEach(id => document.getElementById(id).addEventListener('input', renderStock));
+
+    // --- RECEIPTS & REPORT ---
+    function renderReceiptSelect() {
+      const sel = document.getElementById('rItemSelect');
+      sel.innerHTML = stock.length ? stock.map(s => `<option value="${s.id}">${s.name} (សល់: ${Number(s.qty) || 0})</option>`).join('') : '<option value="">គ្មានទំនិញក្នុងស្តុក</option>';
+    }
+
+    function renderDraft() {
+      document.getElementById('rDraftBody').innerHTML = draft.length ? draft.map((d, i) =>
+        `<tr><td class="p-2">${d.name}</td><td class="p-2 text-right">${d.qty}</td><td class="p-2 text-right">${(d.qty * d.price).toFixed(2)}</td><td class="p-2 text-right"><button onclick="draft.splice(${i},1);renderDraft()" class="text-rose-600 text-xs">លុប</button></td></tr>`
+      ).join('') : '<tr><td colspan="4" class="p-3 text-center text-slate-400">ទទេ</td></tr>';
+      document.getElementById('rDraftTotal').textContent = `$${draft.reduce((s, d) => s + d.qty * d.price, 0).toFixed(2)}`;
+    }
+
+    function renderPreview(r) {
+      if (!r) return;
+      document.getElementById('pShop').textContent = r.shopName || 'វិកយបត្តិ';
+      document.getElementById('pMeta').textContent = `${r.id} | ${r.time}`;
+      document.getElementById('pCustomer').textContent = `អតិថិជន៖ ${r.customer || 'ភ្ញៀវទូទៅ'}`;
+      document.getElementById('pBody').innerHTML = r.items.map(d => `<tr><td class="py-1.5">${d.name}</td><td class="py-1.5 text-right">${d.qty}</td><td class="py-1.5 text-right">${(d.qty * d.price).toFixed(2)}</td></tr>`).join('');
+      document.getElementById('pTotal').textContent = `$${Number(r.total).toFixed(2)}`;
+    }
+
+    function getPeriod(r, mode) {
+      const d = new Date(r.createdAt || r.time);
+      if (Number.isNaN(d.getTime())) return 'មិនស្គាល់';
+      return mode === 'year' ? `${d.getFullYear()}` : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function buildReport(mode) {
+      const map = new Map();
+      for (const r of receipts) {
+        const key = getPeriod(r, mode);
+        const units = (r.items || []).reduce((s, d) => s + (Number(d.qty) || 0), 0);
+        const cur = map.get(key) || { period: key, count: 0, units: 0, total: 0 };
+        cur.count += 1; cur.units += units; cur.total += Number(r.total) || 0;
+        map.set(key, cur);
+      }
+      return Array.from(map.values()).sort((a, b) => b.period.localeCompare(a.period));
+    }
+
+    function renderReport() {
+      const mode = document.getElementById('reportMode').value;
+      const rows = buildReport(mode);
+      document.getElementById('reportBody').innerHTML = rows.length ? rows.map(row =>
+        `<tr class="cursor-pointer hover:bg-slate-50 ${selectedPeriod === row.period ? 'bg-amber-50' : ''}" onclick="selectedPeriod=selectedPeriod==='${row.period}'?'':'${row.period}';renderReport();renderReceiptHistory()">
+          <td class="p-2 font-medium">${row.period}</td><td class="p-2 text-right">${row.count}</td><td class="p-2 text-right">${row.units}</td><td class="p-2 text-right font-bold">$${row.total.toFixed(2)}</td>
+        </tr>`
+      ).join('') : '<tr><td colspan="4" class="p-4 text-center text-slate-400">មិនទាន់មានទិន្នន័យ</td></tr>';
+    }
+
+    function renderReceiptHistory() {
+      const mode = document.getElementById('reportMode').value;
+      const list = selectedPeriod ? receipts.filter(r => getPeriod(r, mode) === selectedPeriod) : receipts;
+      document.getElementById('receiptHistory').innerHTML = list.length ? list.slice(0, 25).map(r =>
+        `<li class="border-b pb-2 flex justify-between items-center"><span><b>${r.id}</b> — ${r.customer} ($${Number(r.total).toFixed(2)}) <span class="text-xs text-slate-400">${r.time}</span></span><button onclick='renderPreview(${JSON.stringify(r)})' class="px-2.5 py-1 rounded bg-slate-100 text-xs">មើល</button></li>`
+      ).join('') : '<li class="text-slate-400">មិនមានវិកយបត្តិ</li>';
+    }
+
+    document.getElementById('rAddLine').addEventListener('click', () => {
+      const err = document.getElementById('rError'); err.classList.add('hidden');
+      const id = document.getElementById('rItemSelect').value;
+      const qty = Math.max(1, Number(document.getElementById('rQty').value) || 1);
+      const price = Math.max(0, Number(document.getElementById('rPrice').value) || 0);
+      const item = stock.find(s => String(s.id) === String(id));
+      if (!item) { err.textContent = 'ជ្រើសរើសទំនិញស្តុកជាមុន'; err.classList.remove('hidden'); return; }
+      const used = draft.filter(d => d.id === item.id).reduce((s, d) => s + d.qty, 0);
+      if (used + qty > (Number(item.qty) || 0)) { err.textContent = `ស្តុកមិនគ្រប់ (មានតែ ${item.qty})`; err.classList.remove('hidden'); return; }
+      draft.push({ id: item.id, name: item.name, qty, price });
+      renderDraft();
+    });
+
+    document.getElementById('rIssueBtn').addEventListener('click', () => {
+      const err = document.getElementById('rError'); err.classList.add('hidden');
+      if (!draft.length) { err.textContent = 'បន្ថែមទំនិញចូលវិកយបត្តិជាមុន'; err.classList.remove('hidden'); return; }
+      const nowIso = new Date().toISOString();
+      const nowTime = new Date().toLocaleString();
+      for (const d of draft) {
+        const s = stock.find(x => x.id === d.id);
+        s.qty = Math.max(0, (Number(s.qty) || 0) - d.qty);
+        stockLogs.unshift({ time: nowTime, action: `SALE (-${d.qty})`, name: s.name, newQty: s.qty });
+      }
+      localStorage.setItem(STOCK_KEY, JSON.stringify(stock));
+      localStorage.setItem(LOG_KEY, JSON.stringify(stockLogs.slice(0, 100)));
+
+      const r = {
+        id: 'INV-' + Date.now().toString().slice(-6),
+        shopName: document.getElementById('shopName').value.trim() || 'ហាងរបស់ខ្ញុំ',
+        customer: document.getElementById('customerName').value.trim() || 'ភ្ញៀវទូទៅ',
+        createdAt: nowIso,
+        time: nowTime,
+        items: [...draft],
+        total: draft.reduce((s, d) => s + d.qty * d.price, 0)
+      };
+      receipts.unshift(r);
+      localStorage.setItem(RECEIPT_KEY, JSON.stringify(receipts));
+      draft = [];
+      renderDraft(); renderStock(); renderReceiptSelect(); renderPreview(r); renderReport(); renderReceiptHistory();
+    });
+
+    document.getElementById('reportMode').addEventListener('change', () => { selectedPeriod = ''; renderReport(); renderReceiptHistory(); });
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const mode = document.getElementById('reportMode').value;
+      const rows = buildReport(mode);
+      const csv = ['Period,Receipts,Units,Total', ...rows.map(r => `${r.period},${r.count},${r.units},${r.total.toFixed(2)}`)].join('\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `report-${mode}.csv`; a.click();
+    });
+    document.getElementById('exportReceiptsBtn').addEventListener('click', () => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(receipts, null, 2)], { type: 'application/json' })); a.download = 'receipts.json'; a.click();
+    });
+
+    renderCatalog(); renderStock(); renderReceiptSelect(); renderDraft(); renderReport(); renderReceiptHistory();
+    if (receipts[0]) renderPreview(receipts[0]);
+  </script>
+</body>
+</html>
